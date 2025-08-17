@@ -1,0 +1,1 @@
+# ccm-auto-scaler-test
