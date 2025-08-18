@@ -54,6 +54,7 @@ def main():
     ap.add_argument("--stream-group-id", default="sg-2XbXmy9vu", help="Stream group ID (default hardcoded).")
     ap.add_argument("--primary-location", default="us-east-1", help="Location whose AlwaysOn we set.")
     ap.add_argument("--buffer", type=int, default=2, help="Buffer to add on top of active sessions.")
+    ap.add_argument("--set-capacity", type=int, help="Override: set AlwaysOn to this exact value (ignores active sessions + buffer).")
     ap.add_argument("--apply", action="store_true", help="If set, apply UpdateStreamGroup. Otherwise dry-run.")
     ap.add_argument("--profile", help="AWS profile to use (optional).")
     ap.add_argument("--region", help="AWS region to use (optional).")
@@ -71,8 +72,14 @@ def main():
     active_sessions = count_active_sessions(gfs, args.stream_group_id)
 
     # 2) Compute target
-    raw_target = active_sessions + args.buffer
-    target = normalize_capacity_for_stream_class(raw_target, stream_class)
+    if args.set_capacity is not None:
+        raw_target = args.set_capacity
+        target = normalize_capacity_for_stream_class(raw_target, stream_class)
+        capacity_mode = "manual_override"
+    else:
+        raw_target = active_sessions + args.buffer
+        target = normalize_capacity_for_stream_class(raw_target, stream_class)
+        capacity_mode = "auto_scaling"
 
     plan = {
         "region": region_used,
@@ -81,6 +88,8 @@ def main():
         "existing_locations": existing_locations,
         "active_sessions": active_sessions,
         "buffer": args.buffer,
+        "capacity_mode": capacity_mode,
+        "raw_target": raw_target,
         "computed_target_always_on": target,
         "primary_location": args.primary_location,
     }
